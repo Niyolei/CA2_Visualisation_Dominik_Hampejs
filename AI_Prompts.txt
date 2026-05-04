@@ -1,0 +1,142 @@
+1. - How to structure Python Shiny App into multiple file configuration like regular front-end, back-end development
+2. - Create a plotly.express colour map for these categories ['Assassination',
+ 'Hostage Taking (Kidnapping)',
+ 'Bombing/Explosion',
+ 'Facility/Infrastructure Attack',
+ 'Armed Assault',
+ 'Hijacking',
+ 'Unknown',
+ 'Unarmed Assault',
+ 'Hostage Taking (Barricade Incident)']
+3. Is there an attribute that would allow me to sort the px.bar based on total count of a selected column
+4. df_agg = df.groupby(['targtype1_txt', 'targsubtype1_txt']).size().reset_index(name='count')
+    fig = px.bar(df_agg, y='targsubtype1_txt', x='count', color='targtype1_txt')
+	I have this groupby but I want to take top 6 of each targsubtype1_txt
+5.Can you add sensible labels and titles for these plots?
+#--------------------------------------------------- Number of Attacks --------------------------------------------
+
+def create_line_time(df, type_split, country_split):
+    if type_split & country_split:
+        df_agg = df.groupby(['year', 'country_txt', 'attacktype1_txt']).size().reset_index(name='count')
+        fig = px.line(df_agg, x='year', y='count', color='attacktype1_txt', color_discrete_map=type_color_map, line_dash='country_txt')
+    elif type_split:
+        df_agg = df.groupby(['year', 'attacktype1_txt']).size().reset_index(name='count')
+        fig = px.line(df_agg, x='year', y='count', color='attacktype1_txt', color_discrete_map=type_color_map)
+    elif country_split:
+        df_agg = df.groupby(['year', 'country_txt']).size().reset_index(name='count')
+        fig = px.line(df_agg, x='year', y='count', color='country_txt')
+    else:
+        df_agg = df.groupby(['year']).size().reset_index(name='count')
+        fig = px.line(df_agg, x='year', y='count')
+
+
+    fig.update_xaxes(range=[1970, 2017])
+    fig.update_yaxes(range=[0, 17000])
+    return fig
+
+
+def create_type_bar(df, country_split, year_split):
+    if year_split:
+        df['year'] = df['year'].astype(str)
+        df_agg = df.groupby(['attacktype1_txt', 'year']).size().reset_index(name='count')
+        fig = px.bar(df_agg, x='count', y='attacktype1_txt', color='year', category_orders={'attacktype1_txt': df.groupby('attacktype1_txt').size().sort_values(ascending=False).index}, barmode='group')
+    elif country_split:
+        df_agg = df.groupby(['attacktype1_txt', 'country_txt']).size().reset_index(name='count')
+        fig = px.bar(df_agg, x='count', y='attacktype1_txt', color='country_txt', category_orders={'attacktype1_txt': df.groupby('attacktype1_txt').size().sort_values(ascending=False).index})
+    else:
+        df_agg = df.groupby(['attacktype1_txt']).size().sort_values(ascending=False).reset_index(name='count')
+        fig = px.bar(df_agg, x='count', y='attacktype1_txt')
+
+    fig.update_xaxes(range=[0, 90000])
+    return fig
+
+#--------------------------------------------------- Targets and Weapons --------------------------------------------
+
+def create_weapon(df):
+    df_agg = df.groupby(['weaptype1_txt']).size().sort_values(ascending=False).reset_index(name='count')
+    fig = px.bar(df_agg, y='weaptype1_txt', x='count')
+
+    return fig
+
+def create_sub_weapon(df):
+    df_agg = df.groupby(['weaptype1_txt', 'weapsubtype1_txt']).size().sort_values(ascending=False).reset_index(name='count')
+    fig = px.bar(df_agg, y='weapsubtype1_txt', x='count', color='weaptype1_txt')
+    
+    return fig
+
+def create_target(df):
+    df_agg = df.groupby(['targtype1_txt']).size().sort_values(ascending=False).reset_index(name='count')
+    fig = px.bar(df_agg, y='targtype1_txt', x='count')
+    
+    return fig
+
+def create_sub_target(df):
+    df_agg = df.groupby(['targtype1_txt', 'targsubtype1_txt']).size().reset_index(name='count')
+    top_6_per_type = df_agg.groupby('targtype1_txt').apply(
+        lambda x: x.nlargest(6, 'count')
+    ).reset_index(drop=True)
+
+    fig = px.bar(top_6_per_type, y='targsubtype1_txt', x='count', color='targtype1_txt')
+
+
+    return fig
+
+#---------------------------------------------------- Map ---------------------------------------------------
+def create_country_map(df):
+    df_agg = df.groupby(['country_txt']).size().reset_index(name='count')
+    fig = px.choropleth(df_agg, locations='country_txt', locationmode='country names', color='count')
+
+    fig.update_layout(
+        width=1800,
+        height=800,
+    )
+    return fig
+
+#---------------------------------------------------- Extremes ---------------------------------------------------
+
+def create_extreme_map(df, metric):
+    fig = px.scatter_geo(
+        df,
+        lat='latitude',
+        lon='longitude',
+        hover_name='country_txt',
+        size=metric
+    )
+
+    fig.update_layout(
+        width=1800,
+        height=800,
+    )
+    return fig
+
+6. Can you extend labels={metric: metric_label, 'country_txt': 'Country'}, to contain sensible labels for all columns utilised here, please?
+    if metric == 'nkill' or metric == 'nwound':
+        hover_fields = {
+            'nkill': True,
+            'nwound': True,
+            'attacktype1_txt': True,
+            'targtype1_txt': True,
+            'weaptype1_txt': True,
+            'target1': True
+        }
+    elif metric == 'propvalue':
+        hover_fields = {
+            'propvalue': True,
+            'attacktype1_txt': True,
+            'targtype1_txt': True,
+            'targsubtype1_txt': True,
+            'weaptype1_txt': True
+        }
+    elif metric == 'ransomamt':
+        hover_fields = {
+            'ransomamt': True,
+            'hostkidoutcome_txt': True,
+            'attacktype1_txt': True,
+            'targtype1_txt': True,
+            'target1': True
+        }
+
+6. Value of 'color' is not the name of a column in 'data_frame'. Expected one of ['targsubtype1_txt', 'count'] but received: targtype1_txt
+	    top_6_per_type = df_agg.groupby('targtype1_txt').apply(
+        lambda x: x.nlargest(6, 'count')
+    ).reset_index(drop=True)
